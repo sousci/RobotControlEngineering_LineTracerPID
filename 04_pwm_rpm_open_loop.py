@@ -9,6 +9,7 @@ R_DIR = DigitalPin.P14
 
 PPR = 20
 SAMPLE_MS = 200
+RPM_FILTER_ALPHA = 0.25
 
 test_pwm = 0
 
@@ -17,6 +18,9 @@ count_r = 0
 
 prev_count_l = 0
 prev_count_r = 0
+
+rpm_l = 0
+rpm_r = 0
 
 last_time = input.running_time()
 
@@ -55,8 +59,10 @@ def on_button_pressed_a():
 
     test_pwm += 100
 
-    if test_pwm > 900:
+    if test_pwm > 1000:
         test_pwm = 0
+    elif test_pwm > 900:
+        test_pwm = 1023
 
     basic.show_number(test_pwm / 100)
 
@@ -72,7 +78,7 @@ def on_button_pressed_b():
 input.on_button_pressed(Button.B, on_button_pressed_b)
 
 def on_forever():
-    global prev_count_l, prev_count_r, last_time
+    global prev_count_l, prev_count_r, rpm_l, rpm_r, last_time
 
     now = input.running_time()
 
@@ -87,14 +93,17 @@ def on_forever():
         prev_count_l = count_l
         prev_count_r = count_r
 
-        rpm_l = diff_l / PPR / dt * 60
-        rpm_r = diff_r / PPR / dt * 60
+        rpm_l_raw = diff_l / PPR / dt * 60
+        rpm_r_raw = diff_r / PPR / dt * 60
 
-        serial.write_line(
-            "PWM=" + str(test_pwm) +
-            ", rpmL=" + str(rpm_l) +
-            ", rpmR=" + str(rpm_r)
-        )
+        rpm_l = rpm_l + RPM_FILTER_ALPHA * (rpm_l_raw - rpm_l)
+        rpm_r = rpm_r + RPM_FILTER_ALPHA * (rpm_r_raw - rpm_r)
+
+        serial.write_value("PWM", test_pwm)
+        serial.write_value("rpmRawR", rpm_r_raw)
+        serial.write_value("rpmRawL", rpm_l_raw)
+        serial.write_value("rpmR", rpm_r)
+        serial.write_value("rpmL", rpm_l)
 
         last_time = now
 

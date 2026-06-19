@@ -83,10 +83,8 @@ pins.on_pulsed(ENC_L, PulseValue.LOW, on_pulsed_l)
 def on_forever():
     update_led_display()
 
-    serial.write_line(
-        "R=" + str(count_r) +
-        ", L=" + str(count_l)
-    )
+    serial.write_value("countR", count_r)
+    serial.write_value("countL", count_l)
 
     basic.pause(100)
 

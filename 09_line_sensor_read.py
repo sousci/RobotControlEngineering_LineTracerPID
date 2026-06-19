@@ -27,7 +27,7 @@ def read_line_error():
 def on_forever():
     e = read_line_error()
 
-    serial.write_line("line_error=" + str(e))
+    serial.write_value("line", e)
 
     if e < 0:
         basic.show_arrow(ArrowNames.WEST)

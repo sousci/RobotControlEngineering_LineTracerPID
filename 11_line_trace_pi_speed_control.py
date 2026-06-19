@@ -20,19 +20,20 @@ LINE_R = DigitalPin.P0
 
 PPR = 20
 SAMPLE_MS = 50
+RPM_FILTER_ALPHA = 0.25
 
 BLACK_IS_1 = True
 
 BASE_SPEED = 80
-MAX_SPEED = 160
+MAX_SPEED = 100
 MIN_SPEED = -60
 
 K_LINE = 25
 CURVE_SLOW = 10
 
 # 速度制御ゲイン
-Kp = 4.0
-Ki = 0.8
+Kp = 10.0
+Ki = 20.0
 
 # 目標速度に比例したおおまかなPWM補正
 # PWMとrpmの関係測定後に調整する
@@ -41,7 +42,7 @@ KFF = 2.5
 I_LIMIT = 300
 
 PWM_MAX = 1023
-PWM_MIN_MOVE = 160
+PWM_MIN_MOVE = 300
 
 # =========================
 # 変数
@@ -61,6 +62,10 @@ target_r = 0
 
 integral_l = 0
 integral_r = 0
+p_term_l = 0
+i_term_l = 0
+p_term_r = 0
+i_term_r = 0
 
 last_time = input.running_time()
 
@@ -200,10 +205,12 @@ def update_target_speed():
 # =========================
 
 def calc_pi_l(target, current, dt):
-    global integral_l
+    global integral_l, p_term_l, i_term_l
 
     if target == 0:
         integral_l = 0
+        p_term_l = 0
+        i_term_l = 0
         return 0
 
     error = target - current
@@ -211,15 +218,19 @@ def calc_pi_l(target, current, dt):
     integral_l += error * dt
     integral_l = clamp(integral_l, -I_LIMIT, I_LIMIT)
 
-    pwm = KFF * target + Kp * error + Ki * integral_l
+    p_term_l = Kp * error
+    i_term_l = Ki * integral_l
+    pwm = KFF * target + p_term_l + i_term_l
 
     return pwm
 
 def calc_pi_r(target, current, dt):
-    global integral_r
+    global integral_r, p_term_r, i_term_r
 
     if target == 0:
         integral_r = 0
+        p_term_r = 0
+        i_term_r = 0
         return 0
 
     error = target - current
@@ -227,7 +238,9 @@ def calc_pi_r(target, current, dt):
     integral_r += error * dt
     integral_r = clamp(integral_r, -I_LIMIT, I_LIMIT)
 
-    pwm = KFF * target + Kp * error + Ki * integral_r
+    p_term_r = Kp * error
+    i_term_r = Ki * integral_r
+    pwm = KFF * target + p_term_r + i_term_r
 
     return pwm
 
@@ -253,7 +266,7 @@ def on_button_pressed_b():
 
     BASE_SPEED += 20
 
-    if BASE_SPEED > 140:
+    if BASE_SPEED > 100:
         BASE_SPEED = 60
 
     basic.show_number(BASE_SPEED)
@@ -286,14 +299,17 @@ def on_forever():
         # 1相エンコーダでは回転方向が分からないため、
         # 目標速度の符号を使って現在速度の符号を仮定する
         if target_l < 0:
-            rpm_l = -rpm_l_abs
+            rpm_l_raw = -rpm_l_abs
         else:
-            rpm_l = rpm_l_abs
+            rpm_l_raw = rpm_l_abs
 
         if target_r < 0:
-            rpm_r = -rpm_r_abs
+            rpm_r_raw = -rpm_r_abs
         else:
-            rpm_r = rpm_r_abs
+            rpm_r_raw = rpm_r_abs
+
+        rpm_l = rpm_l + RPM_FILTER_ALPHA * (rpm_l_raw - rpm_l)
+        rpm_r = rpm_r + RPM_FILTER_ALPHA * (rpm_r_raw - rpm_r)
 
         if running:
             update_target_speed()
@@ -308,15 +324,19 @@ def on_forever():
             pwm_r = 0
             stop_motors()
 
-        serial.write_line(
-            "line=" + str(last_line_error) +
-            ", targetL=" + str(target_l) +
-            ", rpmL=" + str(rpm_l) +
-            ", pwmL=" + str(pwm_l) +
-            ", targetR=" + str(target_r) +
-            ", rpmR=" + str(rpm_r) +
-            ", pwmR=" + str(pwm_r)
-        )
+        serial.write_value("line", last_line_error)
+        serial.write_value("targetR", target_r)
+        serial.write_value("targetL", target_l)
+        serial.write_value("pR", p_term_r)
+        serial.write_value("pL", p_term_l)
+        serial.write_value("iR", i_term_r)
+        serial.write_value("iL", i_term_l)
+        serial.write_value("pwmR", pwm_r)
+        serial.write_value("pwmL", pwm_l)
+        serial.write_value("rpmRawR", rpm_r_raw)
+        serial.write_value("rpmRawL", rpm_l_raw)
+        serial.write_value("rpmR", rpm_r)
+        serial.write_value("rpmL", rpm_l)
 
         last_time = now
 

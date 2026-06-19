@@ -49,11 +49,9 @@ def on_forever():
     target_l = BASE_SPEED + turn
     target_r = BASE_SPEED - turn
 
-    serial.write_line(
-        "line=" + str(line_error) +
-        ", targetL=" + str(target_l) +
-        ", targetR=" + str(target_r)
-    )
+    serial.write_value("line", line_error)
+    serial.write_value("targetR", target_r)
+    serial.write_value("targetL", target_l)
 
     basic.pause(100)
 
