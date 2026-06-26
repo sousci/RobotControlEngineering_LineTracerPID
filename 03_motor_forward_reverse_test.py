@@ -39,8 +39,8 @@ def set_right_motor(pwm):
 
 def on_forever():
     # 前進
-    set_left_motor(400)
-    set_right_motor(400)
+    set_left_motor(800)
+    set_right_motor(800)
     basic.pause(2000)
 
     # 停止
@@ -49,8 +49,8 @@ def on_forever():
     basic.pause(1000)
 
     # 後退
-    set_left_motor(-400)
-    set_right_motor(-400)
+    set_left_motor(-800)
+    set_right_motor(-800)
     basic.pause(2000)
 
     # 停止
